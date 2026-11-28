@@ -66,6 +66,9 @@ function Binds:Defaults(class)
     b.friendly.none.Left, b.friendly.none.Right = "Target", "Context"
   end
   b.hostile.none.Left, b.hostile.none.Right = "Target", "Context"
+  -- stripping an enemy's magic buffs from the Target frame, on the same button as your dispel
+  local strip = ({ PRIEST = "Dispel Magic", SHAMAN = "Purge" })[class]
+  if strip then b.hostile.none.Middle = strip end
   return b
 end
 

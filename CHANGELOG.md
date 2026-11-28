@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.31 (2026-11-28)
+
+- **Enemies in Target and Focus** is its own setting (Frames tab), apart from "Only when needed". Turn it on and the Target
+  frame shows enemies too, so your Hostile binds work there: target an enemy, middle-click the frame, Dispel Magic.
+- New priests get Dispel Magic, and new shamans Purge, on Middle in their Hostile binds.
+
 ## 0.3.30 (2026-11-28)
 
 - **Party order is the game's order again**: you, then party members 1 to 4, the same order F1 to F5 target them. The sort

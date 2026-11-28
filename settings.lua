@@ -47,9 +47,9 @@ Settings.panes.frames = function(parent)
       function(on) M:Group(key).on = on changed("layout") end)
   end
   list:Toggle("Panels behind the groups", "A rounded panel with the group's name.", opt("panels", "layout"))
-  list:Toggle("Only when needed", "A group's panel shows only when someone's in it, and Target and Focus only for friendly units.",
-    function() return M.db.hideEmpty and M.db.friendlyOnly end,
-    function(on) M.db.hideEmpty, M.db.friendlyOnly = on, on changed("layout") end)
+  list:Toggle("Only when needed", "A group's panel shows only when someone's in it.", opt("hideEmpty", "layout"))
+  list:Toggle("Enemies in Target and Focus", "Target and Focus show enemies too, for your Hostile binds (Dispel Magic or Purge on their buffs, say). Off: friendly units only.",
+    function() return not M.db.friendlyOnly end, function(on) M.db.friendlyOnly = not on changed("layout") end)
   list:Header("Panel opacity")
   list:Toggle("Same opacity for every group", "Moving any slider below moves them all. Turning this on gives every group the Party's.",
     function() return M.db.syncAlpha end,
