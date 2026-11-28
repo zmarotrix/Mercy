@@ -224,6 +224,14 @@ end
 
 function Binds:ForgetRanks() self.rankCache = nil end
 
+---A spell bind split into its name and the rank you picked (nil: the best you know).
+function Binds.SplitRank(text)
+  if type(text) ~= "string" then return nil end
+  local name, rank = text:match("^%s*(.-)%s*%(%s*[Rr]ank%s*(%d+)%s*%)%s*$")
+  if name then return name, tonumber(rank) end
+  return strtrim(text), nil
+end
+
 ---The spell to cast on someone of this level: "Name" when your best rank lands, else "Name(Rank N)" for the best that does.
 ---A rank you typed yourself, an unknown level, or a spell with no ranks in the book is left as it is.
 function Binds:BestRank(spell, level)

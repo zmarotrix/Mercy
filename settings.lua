@@ -86,7 +86,13 @@ local function spellFromCursor()
   end
   if not id then return nil end
   local info = M.Plain(M.Fn("C_Spell", "GetSpellInfo"), id)
-  return type(info) == "table" and info.name or nil
+  local name = type(info) == "table" and info.name or nil
+  -- a lower rank dragged from the spellbook (with All Ranks shown) keeps its rank; the best one stays just the name
+  local ranks = name and M.Binds:Ranks(name) or {}
+  for i, r in ipairs(ranks) do
+    if r.id == id and i < #ranks then return ("%s(Rank %d)"):format(name, r.rank) end
+  end
+  return name
 end
 
 -- every kind of bind, for the ? on the Click-casting tab (the README has the same table)
@@ -115,8 +121,8 @@ Settings.panes.binds = function(parent)
   lead:SetPoint("TOPLEFT", 0, 0)
   lead:SetPoint("TOPRIGHT", 0, 0)
   lead:SetWordWrap(true)
-  lead:SetText("Each mouse button casts on the frame you click. Type a spell (Renew, or Heal(Rank 2)), Item: name, Macro: name, " ..
-    "Target, Buff, Menu and more (the ? lists them), or drag a spell from your spellbook. Changes in combat apply when it ends.")
+  lead:SetText("Each mouse button casts on the frame you click. Type or drag a spell (pick its rank at the box's right end), Item: name, Macro: name, " ..
+    "Target, Buff, Menu and more (the ? lists them). Changes in combat apply when it ends.")
   local sets = UI.Segmented(top, { { key = "friendly", label = "Friendly" }, { key = "hostile", label = "Hostile" } }, function(key)
     pane.set = key pane:Fill()
   end, 22)
@@ -157,6 +163,50 @@ Settings.panes.binds = function(parent)
     box:SetFontObject(UI.Font("body", 13))
     -- the spell's icon inside the box, as HealersMate shows it, and a soft red for a name that matches nothing you have
     box:SetTextInsets(22, 4, 0, 0)
+    -- a spell with ranks gets a rank picker at the box's right end: Best, or the one rank you want
+    box.rank = CreateFrame("Button", nil, field)
+    box.rank:SetSize(54, 18)
+    box.rank:SetPoint("RIGHT", field, "RIGHT", -3, 0)
+    box.rank:SetFrameLevel(box:GetFrameLevel() + 2)
+    box.rank.bg = box.rank:CreateTexture(nil, "BACKGROUND")
+    box.rank.bg:SetAllPoints()
+    box.rank.bg:SetColorTexture(1, 1, 1, 0.06)
+    box.rank.hover = box.rank:CreateTexture(nil, "HIGHLIGHT")
+    box.rank.hover:SetAllPoints()
+    box.rank.hover:SetColorTexture(1, 1, 1, 0.08)
+    box.rank.text = UI.Text(box.rank, "body", 12, C.goldSoft)
+    box.rank.text:SetPoint("CENTER", 0, 0)
+    box.rank:Hide()
+    local function setRank(rank)
+      local name = M.Binds.SplitRank(box:GetText())
+      if not name then return end
+      box:SetText(rank and ("%s(Rank %d)"):format(name, rank) or name)
+      box:GetScript("OnEnterPressed")(box)
+    end
+    box.rank:SetScript("OnClick", function(self)
+      local name, current = M.Binds.SplitRank(box:GetText())
+      local ranks = M.Binds:Ranks(name)
+      if MenuUtil and MenuUtil.CreateContextMenu then
+        MenuUtil.CreateContextMenu(self, function(_, root)
+          root:CreateTitle(name)
+          root:CreateRadio("Best rank", function() return current == nil end, function() setRank(nil) end)
+          for _, r in ipairs(ranks) do
+            local label = ("Rank %d"):format(r.rank) .. (r.level > 1 and ("  (level %d)"):format(r.level) or "")
+            root:CreateRadio(label, function() return current == r.rank end, function() setRank(r.rank) end)
+          end
+        end)
+      else   -- no menus on this client: each click steps to the next rank, then back to Best
+        local nextRank = (current or 0) + 1
+        setRank(ranks[#ranks] and nextRank <= ranks[#ranks].rank and nextRank or nil)
+      end
+    end)
+    box.rank:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:AddLine("Rank", 1, 1, 1)
+      GameTooltip:AddLine("Best casts your highest rank. Pick a lower one for a cheaper, smaller heal.", 0.9, 0.9, 0.9, true)
+      GameTooltip:Show()
+    end)
+    box.rank:SetScript("OnLeave", function() GameTooltip:Hide() end)
     box.icon = box:CreateTexture(nil, "OVERLAY")
     box.icon:SetSize(18, 18)
     box.icon:SetPoint("LEFT", box, "LEFT", 0, 0)
@@ -177,6 +227,17 @@ Settings.panes.binds = function(parent)
         self.icon:Hide()
       end
       if ok then self:SetTextColor(1, 1, 1) else self:SetTextColor(1, 0.55, 0.5) end
+      local a = M.Binds.Parse(self:GetText())
+      local name, rank = M.Binds.SplitRank(a and a.isSpell and a.spell or nil)
+      local ranks = name and M.Binds:Ranks(name) or {}
+      if #ranks >= 2 then
+        self.rank.text:SetText(rank and ("Rank %d"):format(rank) or "Best")
+        self.rank:Show()
+        self:SetTextInsets(22, 60, 0, 0)
+      else
+        self.rank:Hide()
+        self:SetTextInsets(22, 4, 0, 0)
+      end
     end)
     local function save(self)
       local text = self:GetText()

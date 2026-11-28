@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.29 (2026-11-28)
+
+- **Spell ranks in the bind editor.** A spell with more than one rank shows a picker at the right end of its box: Best, or
+  the rank you want, with the level each comes at. A lower rank dragged from the spellbook (with all ranks shown) now
+  keeps its rank instead of becoming the best one.
+- Korean and Chinese names show on the frames instead of empty boxes, with Norgannon Core 1.40.1 or newer.
+
 ## 0.3.28 (2026-11-24)
 
 - Druids: clicking a dead player casts Revive, and Rebirth only in combat, so Rebirth's cooldown isn't spent out of it.
