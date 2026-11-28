@@ -87,6 +87,7 @@ M.DEFAULTS = {
   layout = "standard",              -- standard, compact, wide, tiny, classic
   raidLayout = "compact",
   raidBy = "group",                 -- group: one column per raid group; block: one block in raid order
+  partyKeys = false,                -- the game's Target Self / Party Member 1-4 keys follow the frames' order
   partySort = "role",               -- role, class, name, none
   color = "green",                  -- class, green, gradient
   nameColor = "class",              -- class or white

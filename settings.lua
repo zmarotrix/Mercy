@@ -107,6 +107,7 @@ Settings.BIND_HELP = {
   { "Follow", "follows them" },
   { "Role", "a menu to mark their role" },
   { "Role: Tank", "marks them Tank (also Healer, Damage, None)" },
+  { "Trinket 1, Trinket 2", "uses the trinket in that slot on them" },
   { "Item: name", "uses that item on them" },
   { "Macro: name", "runs one of your macros" },
 }
@@ -342,6 +343,8 @@ Settings.panes.binds = function(parent)
   list:Header("Casting")
   list:Dropdown("Cast on", nil, { { "up", "Mouse up" }, { "down", "Mouse down" } }, opt("castOn", "binds"))
   list:Toggle("Resurrect the dead", "A spell click on a dead player casts your resurrection instead. Druids use Rebirth in combat only, Revive otherwise.", opt("autoRes", "binds"))
+  list:Toggle("Party keys follow the frames", "Your Target Self and Target Party Member keys (F1 to F5) pick the party frames top to bottom, in the order Mercy shows them.",
+    function() return M.db.partyKeys end, function(on) M.db.partyKeys = on M.Groups:BindPartyKeys() end)
   list:Toggle("Also target them", "Every spell click also makes them your target.", opt("autoTarget", "binds"))
   list:Toggle("Spells tooltip", "Your binds, and casts left on your mana, when you hover a frame.", opt("spellsTooltip"))
   list:Toggle("The game's unit tooltip", "Also makes [@mouseover] in your macros work on our frames.", opt("unitTooltip"))

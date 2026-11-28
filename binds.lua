@@ -116,6 +116,9 @@ function Binds.Parse(text)
   if lower == "role" or lower == "set role" then return { role = "menu", label = "Role" } end
   local role = lower:match("^role:%s*(%a+)$")
   if role and ROLE[role] then return { role = ROLE[role], label = text } end
+  -- your trinkets by slot, so a swap doesn't break the bind
+  local trinket = lower:match("^trinket%s*([12])$")
+  if trinket then return { type = "item", item = tostring(12 + tonumber(trinket)), slot = 12 + tonumber(trinket), label = "Trinket " .. trinket } end
   local item = text:match("^[Ii][Tt][Ee][Mm]:%s*(.+)$")
   if item then return { type = "item", item = item, label = item } end
   local macro = text:match("^[Mm][Aa][Cc][Rr][Oo]:%s*(.+)$")
@@ -152,6 +155,10 @@ function Binds.Icon(text)
     local info = M.Plain(M.Fn("C_Spell", "GetSpellInfo"), (a.spell:gsub("%s*%(.-%)%s*$", "")))
     if type(info) == "table" then return info.iconID or info.originalIconID, true end
     return nil, false
+  end
+  if a.slot then
+    local icon = M.Plain(M.Fn(nil, "GetInventoryItemTexture"), "player", a.slot)
+    return icon or 136243, icon ~= nil
   end
   if a.item then
     local id, _, _, _, icon = M.Plain(M.Fn("C_Item", "GetItemInfoInstant"), a.item)
@@ -298,6 +305,9 @@ function Binds:Attributes(unit, button)
     useOnKeyDown = M.db.castOn == "down",
   }
   for _, b in ipairs(self.BUTTONS) do attrs["*harmbutton" .. b.suffix] = "hostile" .. b.suffix end
+  -- the click the party keys send (Groups:BindPartyKeys): targets them, whatever your mouse binds are
+  attrs["*type-mercytarget"] = "macro"
+  attrs["*macrotext-mercytarget"] = targetText
   local res, battleRes
   if M.db.autoRes then res, battleRes = self:ResSpells() end
   for _, set in ipairs(self.SETS) do

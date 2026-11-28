@@ -205,6 +205,8 @@ function Groups:Build()
   self.built = true
   self:Attach()
   Core:On("GROUP_ROSTER_UPDATE", Groups, function() Groups:RosterChanged() end)
+  -- you changed a key: the party keys follow it (after combat)
+  Core:On("UPDATE_BINDINGS", Groups, function() Core:AfterCombat(function() Groups:BindPartyKeys() end, "mercy-party-keys") end)
   Core:On("PLAYER_ROLES_ASSIGNED", Groups, function() Groups:RosterChanged() end)
   Core:On("PLAYER_ENTERING_WORLD", Groups, function() Groups:RosterChanged() end)
   Core:On("PLAYER_REGEN_ENABLED", Groups, function() Groups:UpdateAll() end)
@@ -234,23 +236,26 @@ end
 
 ---The order buttons stand in: existing units first, sorted; the rest after (their unit watch hides them).
 function Groups:Ordered(g)
-  local list, keys, present = {}, {}, {}
+  local list, keys, present, index = {}, {}, {}, {}
   for i, b in ipairs(g.buttons) do
     list[i] = b
+    index[b] = i
     present[b] = b.fake ~= nil or (b.unit ~= "none" and M.Plain(UnitExists, b.unit) == true)
     keys[b] = present[b] and sortKey(b) or "~"
   end
   if g.key ~= "party" and g.key ~= "pets" then
     table.sort(list, function(a, c)
       if present[a] ~= present[c] then return present[a] end
-      return false
+      return index[a] < index[c]
     end)
     return list
   end
   table.sort(list, function(a, c)
     if present[a] ~= present[c] then return present[a] end
-    if a.unit == "player" and M.db.partySort == "none" then return true end
-    return keys[a] < keys[c]
+    -- ties (and "Party order", where every key is the same) keep the game's order: you, then party1 to party4, as F1 to F5
+    -- target them. Lua's sort isn't stable, so without this the order came out scrambled.
+    if keys[a] ~= keys[c] then return keys[a] < keys[c] end
+    return index[a] < index[c]
   end)
   return list
 end
@@ -393,7 +398,42 @@ function Groups:Layout()
       end
     end
     self:UpdateMovers()
+    self:BindPartyKeys()
   end, "mercy-layout")
+end
+
+-- The game's Target Self and Target Party Member 1-4 keys (F1-F5 by default) go by the game's party order, which isn't the
+-- order Mercy sorts the frames in. While the party frames show, those keys click the frames instead, top to bottom: the
+-- frame's own "mercytarget" click is a /target macro. Overrides are set out of combat, after each layout, and are the game's
+-- own again in a raid, in test mode, or with the setting off.
+local KEY_ACTIONS = { "TARGETSELF", "TARGETPARTYMEMBER1", "TARGETPARTYMEMBER2", "TARGETPARTYMEMBER3", "TARGETPARTYMEMBER4" }
+local keyOwner, keySig
+
+function Groups:BindPartyKeys()
+  if M.InCombat() or not (SetOverrideBindingClick and ClearOverrideBindings and GetBindingKey) then return end
+  keyOwner = keyOwner or CreateFrame("Frame")
+  local g = self.frames.party
+  local order = {}
+  local on = M.db.partyKeys and g and M:Group("party").on and not (M.Test and M.Test.active)
+    and not (IsInRaid and IsInRaid())
+  if on then
+    for _, b in ipairs(g.buttons) do
+      if b.unit ~= "none" and not b.fake and M.Plain(UnitExists, b.unit) == true and b:GetName() then order[#order + 1] = b end
+    end
+    table.sort(order, function(a, c) return (a.row or 0) < (c.row or 0) end)
+  end
+  local pairsList, parts = {}, {}
+  for i, b in ipairs(order) do
+    for _, key in ipairs({ GetBindingKey(KEY_ACTIONS[i]) }) do
+      pairsList[#pairsList + 1] = { key, b:GetName() }
+      parts[#parts + 1] = key .. "=" .. b:GetName()
+    end
+  end
+  local sig = table.concat(parts, ";")
+  if sig == keySig then return end   -- setting them fires UPDATE_BINDINGS, which calls this again: stop there
+  keySig = sig
+  ClearOverrideBindings(keyOwner)
+  for _, p in ipairs(pairsList) do SetOverrideBindingClick(keyOwner, false, p[1], p[2], "mercytarget") end
 end
 
 function Groups:RosterChanged()

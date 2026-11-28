@@ -45,7 +45,7 @@ your spellbook, and can flip the icons to show what people have rather than what
 
 ### Click-casting
 Every mouse button (left, right, middle, 4 and 5) with no modifier, Shift, Ctrl, Alt or any mix, separately for friendly and hostile
-frames. A bind can be a spell (`Renew`, or `Heal(Rank 2)`), `Item: name`, `Macro: name`, Target, Assist, Focus, Context (the menu),
+frames. A bind can be a spell (`Renew`, or `Heal(Rank 2)`), `Item: name`, `Trinket 1`, `Trinket 2`, `Macro: name`, Target, Assist, Focus, Context (the menu),
 Follow or Role. Drag spells from your spellbook. A spell click on a dead player casts your resurrection. Hovering a frame lists your binds
 and how many casts your mana allows. Clique can bind Mercy's frames too.
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.30 (2026-11-28)
+
+- **Party order is the game's order again**: you, then party members 1 to 4, the same order F1 to F5 target them. The sort
+  treated everyone as equal and shuffled them. Ties in the other sorts keep that order too.
+- **Party keys can follow the frames** (Click-casting tab, off by default): with Role, Class or Name sorting, your Target
+  Self and Target Party Member keys pick the frames top to bottom. Not in a raid.
+- **Trinkets:** bind `Trinket 1` or `Trinket 2` to use whatever is in that slot on the person you click. `Item: name` and
+  dragging an item still work too.
+
 ## 0.3.29 (2026-11-28)
 
 - **Spell ranks in the bind editor.** A spell with more than one rank shows a picker at the right end of its box: Best, or
