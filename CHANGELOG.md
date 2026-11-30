@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.33 (2026-11-30)
+
+- Groups can be dragged anywhere on any screen. On some screens (wide ones most of all) the raid group stopped about
+  halfway down while you dragged it. Let go with part of a group off screen and it comes back on with its name.
+- A group saved somewhere off this screen (another monitor, another UI scale) shows on screen where you can reach its
+  name, and its saved spot is kept for the screen it came from.
+
 ## 0.3.32 (2026-11-29)
 
 - A group stays on screen with its panel and name, not just its frames, so its name can't end up above the top of the

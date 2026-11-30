@@ -121,9 +121,7 @@ local function makeLabel(g, key)
     if M.InCombat() then return Core:AfterCombat(stopMoving) end
     g.moving = nil
     g:StopMovingOrSizing()
-    local point, _, _, x, y = g:GetPoint()
-    local saved = M:Group(key)
-    saved.point, saved.x, saved.y = point or "CENTER", x or 0, y or 0
+    Groups:KeepOnScreen(g, true)
   end
   label:SetScript("OnDragStop", stopMoving)
   label:SetScript("OnEnter", function(self)
@@ -142,7 +140,8 @@ function Groups:BuildGroup(key)
   local g = CreateFrame("Frame", "MercyGroup_" .. key, UIParent, "SecureHandlerStateTemplate")
   g.key = key
   g:SetMovable(true)
-  g:SetClampedToScreen(true)
+  -- not the game's clamp: on some screens it stopped the raid group halfway down while dragging. KeepOnScreen does it.
+  g:SetClampedToScreen(false)
   g:SetSize(10, 10)
   -- a soft rounded panel behind the group, with its label inside the top, like HealersMate's
   g.panel = CreateFrame("Frame", nil, g)
@@ -284,6 +283,29 @@ function Groups:Arrange(g, L)
   g:SetAttribute("mercy-gap", GAP)
 end
 
+---Pulls a group back on screen with its panel and the name you drag it by (the name sits above the frames, the dispel
+---strip below). Placed by its top left corner, so a group that grows (more people, a bigger layout) grows down and right.
+---save: remember the spot (after a drag), not just show it there. Out of combat: the group is protected.
+function Groups:KeepOnScreen(g, save)
+  if M.InCombat() then return end
+  local left, top, w, h = g:GetLeft(), g:GetTop(), g:GetWidth(), g:GetHeight()
+  local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
+  if not (left and top and w and h and sw and sh) then return end
+  local strip = (g.key == "party" or g.key == "raid") and 20 or 0
+  local LEFT, RIGHT, TOP, BOTTOM = 6, 6, 22, 6 + strip
+  -- too big for the screen: the left edge and the name win, they're what you need to reach
+  local x = math.max(math.min(left, sw - w - RIGHT), LEFT)
+  local y = math.min(math.max(top, h + BOTTOM), sh - TOP)
+  if x ~= left or y ~= top or save then
+    g:ClearAllPoints()
+    g:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x, y - sh)
+  end
+  if save then
+    local saved = M:Group(g.key)
+    saved.point, saved.x, saved.y = "TOPLEFT", x, y - sh
+  end
+end
+
 function Groups:LayoutGroup(g)
   local key = g.key
   local layoutKey = (key == "raid" or key == "tanks") and M.db.raidLayout or M.db.layout
@@ -316,9 +338,6 @@ function Groups:LayoutGroup(g)
     rows = (key == "target" or key == "focus") and 1 or #g.buttons
   end
   g:SetSize(math.max(cols * (L.w + GAP) - GAP, 10), math.max(rows * (L.h + GAP) - GAP, 10))
-  -- kept on screen with its panel and name, not just its frames: the name is what you drag it by, and it sits above them
-  local strip = (key == "party" or key == "raid") and 20 or 0
-  g:SetClampRectInsets(-6, 6, 22, -(6 + strip))
   g.cell = L
   self:Arrange(g, L)
   self:FitPanel(g)
@@ -390,6 +409,8 @@ function Groups:Layout()
         local saved = M:Group(key)
         g:ClearAllPoints()
         g:SetPoint(saved.point or "CENTER", UIParent, saved.point or "CENTER", saved.x or 0, saved.y or 0)
+        -- a spot saved on another screen or UI scale can be off this one: shown on it, the saved spot kept for that screen
+        self:KeepOnScreen(g, false)
         UnregisterStateDriver(g, "visibility")
         if not on then
           g:Hide()
