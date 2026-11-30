@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.1 (2026-11-30)
+
+- The Blessings window shows icons instead of words:
+  - class icons across the top, with the class name on hover
+  - each paladin's known blessings under their name
+  - each class's blessings in the row under the grid
+  - a blessing icon on each override line
+- Blessing and aura menus show their icons.
+- The aura column has a heading.
+
 ## 0.4.0 (2026-11-30)
 
 - **Blessings**, for paladins (`/mercy bless`, or the Kings icon on the party and raid strip).

@@ -17,10 +17,41 @@ local CELL, GAP, NAME_W, AURA_W = 34, 4, 150, 120
 local CLASS_LABEL = { WARRIOR = "War", ROGUE = "Rog", PRIEST = "Pri", DRUID = "Dru", PALADIN = "Pal", HUNTER = "Hun",
   MAGE = "Mag", WARLOCK = "Lock", SHAMAN = "Sha" }
 local ROLE_LABEL = { TANK = "Tanks", HEALER = "Healers", DAMAGER = "Damage" }
+local ROLE_ICON = { TANK = 132341, HEALER = 135915, DAMAGER = 132349 }   -- Defensive Stance, Holy Light, Heroic Strike
 local RED = { 1, 0.35, 0.3 }
 local EDGE = { 0.23, 0.19, 0.15 }
 
 local win
+
+---An icon inside text (menus), trimmed of its border like the cells.
+local function tag(icon, size)
+  if not icon then return "" end
+  size = size or 16
+  return ("|T%s:%d:%d:0:0:64:64:5:59:5:59|t "):format(tostring(icon), size, size)
+end
+
+---A class's icon on a texture: the game's atlas when it has one, else the class circles sheet. False if neither.
+local CIRCLES = "Interface\\TargetingFrame\\UI-Classes-Circles"
+local function classIcon(t, class)
+  local atlas = "classicon-" .. string.lower(class)
+  local info = M.Fn("C_Texture", "GetAtlasInfo")
+  if t.SetAtlas and info and M.Plain(info, atlas) then
+    t:SetAtlas(atlas)
+    t:SetTexCoord(0, 1, 0, 1)
+    return true
+  end
+  local coords = rawget(_G, "CLASS_ICON_TCOORDS") and CLASS_ICON_TCOORDS[class]
+  if coords then
+    t:SetTexture(CIRCLES)
+    t:SetTexCoord(coords[1], coords[2], coords[3], coords[4])
+    return true
+  end
+  return false
+end
+
+local function className(class)
+  return rawget(_G, "LOCALIZED_CLASS_NAMES_MALE") and LOCALIZED_CLASS_NAMES_MALE[class] or class
+end
 
 local function classColor(class)
   local c = rawget(_G, "RAID_CLASS_COLORS") and RAID_CLASS_COLORS[class]
@@ -77,7 +108,7 @@ end
 
 local function blessingMenu(root, pal, current, set)
   for _, b in ipairs(Bless:Choices(pal)) do
-    root:CreateRadio(Bless.Name(b) or ("Blessing " .. b), function() return current == b end, function() set(b) end)
+    root:CreateRadio(tag(Bless.Icon(b)) .. (Bless.Name(b) or ("Blessing " .. b)), function() return current == b end, function() set(b) end)
   end
   root:CreateRadio("None", function() return current == 0 end, function() set(0) end)
 end
@@ -87,7 +118,7 @@ local function cellMenu(owner, pal, slot)
   local class = Bless.CLASSES[slot]
   local p = Bless:Pal(pal, true)
   MenuUtil.CreateContextMenu(owner, function(_, root)
-    root:CreateTitle(("%s: every %s"):format(pal, LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[class] or class))
+    root:CreateTitle(("%s: every %s"):format(pal, className(class)))
     blessingMenu(root, pal, tonumber(p.classes[slot]) or 0, function(b) Bless:SetClass(pal, slot, b) end)
     local people = {}
     for name, t in pairs(Bless.roster) do if t.class == class then people[#people + 1] = name end end
@@ -110,7 +141,7 @@ local function auraMenu(owner, pal)
     root:CreateTitle(pal .. ": aura")
     for a = 1, #Bless.AURAS do
       local name = Bless.AuraName(a)
-      if name then root:CreateRadio(name, function() return tonumber(p.aura) == a end, function() Bless:SetAura(pal, a) end) end
+      if name then root:CreateRadio(tag(Bless.AuraIcon(a)) .. name, function() return tonumber(p.aura) == a end, function() Bless:SetAura(pal, a) end) end
     end
     root:CreateRadio("None", function() return (tonumber(p.aura) or 0) == 0 end, function() Bless:SetAura(pal, 0) end)
   end)
@@ -123,7 +154,7 @@ local function addMenu(owner)
     root:CreateTitle("Add override")
     local roles = root:CreateButton("A role")
     for _, r in ipairs(Bless.ROLES) do
-      local byRole = roles:CreateButton(r[2])
+      local byRole = roles:CreateButton(tag(ROLE_ICON[r[1]]) .. r[2])
       for _, pal in ipairs(Bless:Paladins()) do
         if Bless:CanControl(pal) then
           local p = Bless:Pal(pal, true)
@@ -136,7 +167,9 @@ local function addMenu(owner)
     for name in pairs(Bless.roster) do names[#names + 1] = name end
     table.sort(names)
     for _, name in ipairs(names) do
-      local who = people:CreateButton(name)
+      local t = Bless.roster[name]
+      local cr, cg, cb = classColor(t and t.class or "")
+      local who = people:CreateButton(("|cff%02x%02x%02x%s|r"):format(cr * 255, cg * 255, cb * 255, name))
       for _, pal in ipairs(Bless:Paladins()) do
         if Bless:CanControl(pal) then
           local p = Bless:Pal(pal, true)
@@ -162,6 +195,8 @@ local function build()
   win.heads, win.rows, win.cover, win.lines = {}, {}, {}, {}
   win.coverLabel = UI.Text(win.grid, "body", 11, C.muted)
   win.coverLabel:SetText("Each class gets")
+  win.auraHead = UI.Text(win.grid, "body", 11, C.muted)
+  win.auraHead:SetText("Aura")
   win.ovTitle = UI.Text(body, "title", 13, UI.AccentText("mercy"))
   win.ovTitle:SetText("Overrides")
   win.ovNone = UI.Text(body, "body", 12, C.faint)
@@ -208,9 +243,16 @@ end
 local function head(i)
   local h = win.heads[i]
   if not h then
-    h = UI.Text(win.grid, "body", 11)
-    h:SetWidth(CELL + 8)
-    h:SetJustifyH("CENTER")
+    h = CreateFrame("Frame", nil, win.grid)
+    h:SetSize(CELL, 22)
+    h.icon = h:CreateTexture(nil, "ARTWORK")
+    h.icon:SetSize(20, 20)
+    h.icon:SetPoint("CENTER")
+    h.text = UI.Text(h, "body", 11)
+    h.text:SetPoint("CENTER")
+    h:EnableMouse(true)
+    h:SetScript("OnEnter", function(self) tip(self, { className(self.class or "") }) end)
+    h:SetScript("OnLeave", function() GameTooltip:Hide() end)
     win.heads[i] = h
   end
   return h
@@ -223,6 +265,7 @@ local function row(i)
   r.name = UI.Text(win.grid, "title", 13)
   r.name:SetJustifyH("LEFT")
   r.name:SetWidth(NAME_W - 6)
+  r.known = {}
   r.sub = UI.Text(win.grid, "body", 10, C.muted)
   r.sub:SetJustifyH("LEFT")
   r.sub:SetWidth(NAME_W - 6)
@@ -254,8 +297,12 @@ local function overrideLine(i)
   l.why:SetPoint("LEFT", 0, 0)
   l.why:SetWidth(48)
   l.why:SetJustifyH("LEFT")
+  l.icon = l:CreateTexture(nil, "ARTWORK")
+  l.icon:SetSize(18, 18)
+  l.icon:SetPoint("LEFT", l.why, "RIGHT", 4, 0)
+  l.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
   l.text = UI.Text(l, "body", 12)
-  l.text:SetPoint("LEFT", l.why, "RIGHT", 4, 0)
+  l.text:SetPoint("LEFT", l.icon, "RIGHT", 6, 0)
   l.text:SetJustifyH("LEFT")
   l.remove = UI.CloseButton(l, function() if l.onRemove then l.onRemove() end end)
   l.remove:SetScale(0.8)
@@ -282,15 +329,21 @@ function BW:Refresh()
   for i, slot in ipairs(cols) do
     local h = head(i)
     local class = Bless.CLASSES[slot]
-    h:SetText(CLASS_LABEL[class] or class)
-    h:SetTextColor(classColor(class))
+    h.class = class
+    local iconed = classIcon(h.icon, class)
+    h.icon:SetShown(iconed)
+    h.text:SetText(iconed and "" or (CLASS_LABEL[class] or class))
+    h.text:SetTextColor(classColor(class))
     h:ClearAllPoints()
-    h:SetPoint("BOTTOM", win.grid, "TOPLEFT", NAME_W + (i - 1) * (CELL + GAP) + CELL / 2, -14)
+    h:SetPoint("BOTTOM", win.grid, "TOPLEFT", NAME_W + (i - 1) * (CELL + GAP) + CELL / 2, -20)
     h:Show()
   end
   for i = #cols + 1, #win.heads do win.heads[i]:Hide() end
+  win.auraHead:ClearAllPoints()
+  win.auraHead:SetPoint("BOTTOMLEFT", win.grid, "TOPLEFT", NAME_W + #cols * (CELL + GAP) + 10, -18)
+  win.auraHead:SetShown(#pals > 0)
   -- one row per paladin
-  local top = -18
+  local top = -24
   for i, pal in ipairs(pals) do
     local r = row(i)
     local p = Bless:Pal(pal, true)
@@ -302,9 +355,23 @@ function BW:Refresh()
     r.name:SetTextColor(classColor("PALADIN"))
     r.sub:ClearAllPoints()
     r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -2)
-    local known = {}
-    for _, b in ipairs(Bless:Choices(pal)) do known[#known + 1] = Bless.Name(b) or "?" end
-    r.sub:SetText(p.addon and table.concat(known, ", ") or "no add-on: assign by hand")
+    -- what they know, as icons; a paladin with no add-on hasn't told us
+    local choices = p.addon and Bless:Choices(pal) or {}
+    for k, b in ipairs(choices) do
+      local t = r.known[k]
+      if not t then
+        t = win.grid:CreateTexture(nil, "ARTWORK")
+        t:SetSize(14, 14)
+        t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        r.known[k] = t
+      end
+      t:SetTexture(Bless.Icon(b))
+      t:ClearAllPoints()
+      t:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", (k - 1) * 16, -3)
+      t:Show()
+    end
+    for k = #choices + 1, #r.known do r.known[k]:Hide() end
+    r.sub:SetText(p.addon and "" or "no add-on: assign by hand")
     r.name:Show() r.sub:Show()
     for c, slot in ipairs(cols) do
       local b = r.cells[c]
@@ -324,7 +391,7 @@ function BW:Refresh()
       end)
       b:SetScript("OnEnter", function(self)
         local class = Bless.CLASSES[slot]
-        local lines = { ("%s blesses every %s with %s"):format(pal, LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[class] or class,
+        local lines = { ("%s blesses every %s with %s"):format(pal, className(class),
           current > 0 and (Bless.Name(current) or "?") or "nothing") }
         if Bless:Clash(pal, slot) then lines[#lines + 1] = "|cffff9478Another paladin gives them the same one: one of the two is wasted.|r" end
         lines[#lines + 1] = why or "Click or wheel to change. Right-click for a menu, and for one person."
@@ -350,6 +417,7 @@ function BW:Refresh()
   for i = #pals + 1, #win.rows do
     local r = win.rows[i]
     r.name:Hide() r.sub:Hide() r.aura:Hide()
+    for _, t in ipairs(r.known) do t:Hide() end
     for _, b in ipairs(r.cells) do b:Hide() end
   end
   -- what each class ends up with
@@ -357,27 +425,46 @@ function BW:Refresh()
   win.coverLabel:ClearAllPoints()
   win.coverLabel:SetPoint("TOPLEFT", win.grid, "TOPLEFT", 0, coverY - 2)
   win.coverLabel:SetShown(#pals > 0)
+  -- each class's blessings as icons stacked under its column; "none" in red
+  local tallest = 1
   for c, slot in ipairs(cols) do
-    local t = win.cover[c]
-    if not t then
-      t = UI.Text(win.grid, "body", 10, C.muted)
-      t:SetWidth(CELL + 8)
-      t:SetJustifyH("CENTER")
-      t:SetJustifyV("TOP")
-      win.cover[c] = t
+    local col = win.cover[c]
+    if not col then
+      col = CreateFrame("Frame", nil, win.grid)
+      col:SetSize(CELL, 18)
+      col.icons = {}
+      col.none = UI.Text(col, "body", 10, C.bad)
+      col.none:SetPoint("TOP", 0, 0)
+      col.none:SetText("none")
+      win.cover[c] = col
     end
     local got, seen = {}, {}
     for _, pal in ipairs(pals) do
       local b = tonumber(Bless.pals[pal].classes[slot]) or 0
-      if b > 0 and not seen[b] then seen[b] = true got[#got + 1] = (Bless.Name(b) or "?"):match("of (%a+)$") or Bless.Name(b) end
+      if b > 0 and not seen[b] then seen[b] = true got[#got + 1] = b end
     end
-    t:SetText(#got > 0 and table.concat(got, "\n") or "|cffff9478none|r")
-    t:ClearAllPoints()
-    t:SetPoint("TOP", win.grid, "TOPLEFT", NAME_W + (c - 1) * (CELL + GAP) + CELL / 2, coverY)
-    t:SetShown(#pals > 0)
+    for k, b in ipairs(got) do
+      local t = col.icons[k]
+      if not t then
+        t = col:CreateTexture(nil, "ARTWORK")
+        t:SetSize(16, 16)
+        t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        col.icons[k] = t
+      end
+      t:SetTexture(Bless.Icon(b))
+      t:ClearAllPoints()
+      t:SetPoint("TOP", col, "TOP", 0, -(k - 1) * 18)
+      t:Show()
+    end
+    for k = #got + 1, #col.icons do col.icons[k]:Hide() end
+    col.none:SetShown(#got == 0)
+    tallest = math.max(tallest, #got)
+    col:ClearAllPoints()
+    col:SetPoint("TOP", win.grid, "TOPLEFT", NAME_W + (c - 1) * (CELL + GAP) + CELL / 2, coverY)
+    col:SetShown(#pals > 0)
   end
   for c = #cols + 1, #win.cover do win.cover[c]:Hide() end
-  local gridH = -coverY + (#pals > 0 and 52 or 0)
+  local gridH = -coverY + (#pals > 0 and (tallest * 18 + 8) or 0)
   win.grid:SetHeight(gridH)
   -- overrides: role rules first, then one-person ones
   win.ovTitle:ClearAllPoints()
@@ -386,11 +473,11 @@ function BW:Refresh()
   for _, pal in ipairs(pals) do
     local p = Bless.pals[pal]
     for role, b in pairs(p.roles) do
-      list[#list + 1] = { why = "Role", sort = "1" .. role .. pal, text = ("%s get %s from %s"):format(ROLE_LABEL[role] or role, Bless.Name(b) or "?", pal),
+      list[#list + 1] = { why = "Role", icon = Bless.Icon(b), sort = "1" .. role .. pal, text = ("%s get %s from %s"):format(ROLE_LABEL[role] or role, Bless.Name(b) or "?", pal),
         remove = function() Bless:SetRole(pal, role, 0) end, pal = pal }
     end
     for name, b in pairs(p.players) do
-      list[#list + 1] = { why = "Player", sort = "2" .. name .. pal, text = ("%s gets %s from %s"):format(name, Bless.Name(b) or "?", pal),
+      list[#list + 1] = { why = "Player", icon = Bless.Icon(b), sort = "2" .. name .. pal, text = ("%s gets %s from %s"):format(name, Bless.Name(b) or "?", pal),
         remove = function() Bless:SetPlayer(pal, name, 0) end, pal = pal }
     end
   end
@@ -402,6 +489,7 @@ function BW:Refresh()
     l:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, i == 1 and -6 or -2)
     l:SetPoint("RIGHT", win.body, "RIGHT", -14, 0)
     l.why:SetText(o.why)
+    l.icon:SetTexture(o.icon)
     l.text:SetText(o.text)
     l.onRemove = o.remove
     l.remove:SetShown(Bless:CanControl(o.pal) and true or false)
