@@ -40,10 +40,19 @@ local function spellInfo(id)
 end
 
 function Bless.Name(i) return Bless.SPELLS[i] and spellInfo(Bless.SPELLS[i].id) end
-function Bless.Icon(i) local _, icon = Bless.SPELLS[i] and spellInfo(Bless.SPELLS[i].id) return icon end
+-- (not "x and spellInfo(...)": "and" keeps only the first value, the name)
+function Bless.Icon(i)
+  if not Bless.SPELLS[i] then return nil end
+  local _, icon = spellInfo(Bless.SPELLS[i].id)
+  return icon
+end
 function Bless.GreaterName(i) return Bless.SPELLS[i] and spellInfo(Bless.SPELLS[i].greater) end
 function Bless.AuraName(a) return Bless.AURAS[a] and spellInfo(Bless.AURAS[a]) end
-function Bless.AuraIcon(a) local _, icon = Bless.AURAS[a] and spellInfo(Bless.AURAS[a]) return icon end
+function Bless.AuraIcon(a)
+  if not Bless.AURAS[a] then return nil end
+  local _, icon = spellInfo(Bless.AURAS[a])
+  return icon
+end
 
 -- a call made once things settle: a new call within the delay replaces the waiting one
 local timers = {}

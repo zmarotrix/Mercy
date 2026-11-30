@@ -44,14 +44,16 @@ The Buffs tab sets who each buff is for (everyone, mana users, tanks, or off), a
 your spellbook, and can flip the icons to show what people have rather than what they're missing.
 
 ### Blessings, for paladins
-The Blessings window (`/mercy bless`, or the Kings icon on the party and raid strip) shows the group's paladins down the side and
-the classes across the top. Each cell is the blessing that paladin gives that class: click or scroll to change it, or right-click
-to set it for one person. Two paladins giving one class the same blessing are marked in red. A row under the grid shows what each
-class ends up with. Each paladin's aura is in the same window.
+The Blessings window (`/mercy bless`, or the Kings icon on the party and raid strip) has the group's paladins as columns.
+Under them are rows for roles (Tanks, Healers), then each class, then each paladin's aura. Clicking a cell opens a small
+strip of the blessings that paladin knows. When two paladins give a class the same blessing, both cells are edged in red.
 
-Rules for a role beat the class: "Tanks get Sanctuary from Aldwin", whatever their class. A choice for one person beats both.
-**Auto-assign** fills the grid from what each paladin knows, with Kings first. The leader and assists can assign anyone. Anyone
-else can assign themselves, and any paladin who ticked **Let anyone assign me**.
+Open a class to see its members under it. A faded cell is what they get from their class or role. Click one to give that
+person a blessing of their own, shown solid with a gold dot. Right-click sends them back to their row. A role row is a
+rule for everyone in that role, whatever their class. A person's own choice always wins.
+
+**Auto-assign** fills the class rows from what each paladin knows, with Kings first. The leader and assists can assign
+anyone. Anyone else can assign themselves, and any paladin who ticked **Let anyone assign me**.
 
 It speaks PallyPower's messages, so Mercy and PallyPower paladins in one raid share one plan. Once you have a plan, your buff
 reminders follow it. Each person's icon asks for the blessing you were given for them. The rebuff button casts the Greater

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.2 (2026-11-30)
+
+- The Blessings window is laid out again so it stays narrow in a 40-man raid, with no nested menus.
+  - The paladins are the columns. Under them are rows for roles (Tanks, Healers), then each class, then the aura.
+  - Clicking a cell opens a small strip of only the blessings that paladin knows. Right-click empties the cell.
+  - Opening a class row lists its members under it, with a cell for each paladin. A faded cell is what they get
+    from their class or role. A blessing of their own is solid, with a gold dot. Right-click sends them back to
+    their row.
+  - A count beside each class shows how many of its members have a blessing of their own, and the Classes heading
+    gives the total.
+  - The Overrides list and the "Add override" menus are gone.
+  - The rows scroll with the mouse wheel when they don't fit.
+- Fixed: blessing and aura icons didn't show anywhere.
+
 ## 0.4.1 (2026-11-30)
 
 - The Blessings window shows icons instead of words:
