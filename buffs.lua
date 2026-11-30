@@ -128,9 +128,34 @@ function Buffs:Active()
   if self.active then return self.active end
   local out = {}
   for _, e in ipairs(self:All()) do
-    if e.who ~= "off" then out[#out + 1] = e end
+    if e.who ~= "off" then
+      if e.blessing and M.Bless and M.Bless:HasPlan() then
+        -- a blessing plan (Blessings window): one entry per blessing you were given to cast, each for the people it names
+        for _, p in ipairs(self:PlanEntries(e)) do out[#out + 1] = p end
+      else
+        out[#out + 1] = e
+      end
+    end
   end
   self.active = out
+  return out
+end
+
+---The blessings your plan has you cast, each as its own entry: its single and Greater names count, yours only.
+function Buffs:PlanEntries(base)
+  local out = {}
+  local mine = M.Bless:MyBlessings()
+  for b = 1, #M.Bless.SPELLS do
+    if mine[b] then
+      local name, icon = spellInfo(M.Bless.SPELLS[b].id)
+      local greater = M.Bless.GreaterName(b)
+      if name then
+        out[#out + 1] = { key = "bless:" .. b, id = M.Bless.SPELLS[b].id, name = name, icon = icon, who = "plan", plan = b,
+          names = { name, greater }, greater = greater and M.Knows(greater) and greater or nil, known = M.Knows(name),
+          mineOnly = true }
+      end
+    end
+  end
   return out
 end
 
@@ -202,7 +227,7 @@ end
 
 ---The names that count as having this buff: itself and its group version (Mark of the Wild and Gift of the Wild).
 function Buffs:Names(e)
-  if e.blessing then return e.names end
+  if e.blessing or e.plan then return e.names end
   local out = { e.name }
   if e.partyName then out[#out + 1] = e.partyName end
   for _, n in ipairs(e.sameNames or {}) do out[#out + 1] = n end
@@ -214,6 +239,7 @@ function Buffs:State(b, e)
   local unit = b.unit
   if e.who == "mana" and M.Plain(UnitPowerType, unit) ~= 0 then return nil end
   if e.who == "tanks" and M.UF:Role(b) ~= "TANK" then return nil end
+  if e.plan and M.Bless:Mine(M.Plain(UnitName, unit)) ~= e.plan then return nil end   -- not the one you're to give them
   local soon = (M.db.rebuffMinutes or 5) * 60
   local now = GetTime()
   local worn = self:Worn(unit)
@@ -222,12 +248,12 @@ function Buffs:State(b, e)
     local expires, duration, found
     local w = worn and worn[name]
     if w then
-      found, expires, duration = not e.blessing or w.mine, w.expires, w.duration
+      found, expires, duration = not (e.blessing or e.mineOnly) or w.mine, w.expires, w.duration
     else
       -- the client wouldn't list them, or listed them without this one: ask by name too
       local aura = M.Plain(M.Fn("C_UnitAuras", "GetAuraDataBySpellName"), unit, name, "HELPFUL")
       if type(aura) == "table" then
-        found, expires, duration = not e.blessing or aura.sourceUnit == "player", aura.expirationTime, aura.duration
+        found, expires, duration = not (e.blessing or e.mineOnly) or aura.sourceUnit == "player", aura.expirationTime, aura.duration
       end
     end
     if found then
@@ -418,6 +444,29 @@ function Buffs:Next(active, counts, needers)
   for _, e in ipairs(active) do
     local list = needers[e.key]
     if list and #list > 0 and e.known then   -- a buff you added but can't cast is tracked, not offered
+      if e.greater then
+        -- a Greater blessing covers a whole class: cast it when 3 or more of one class need this one
+        local byClass = {}
+        for _, b in ipairs(list) do
+          local c = M.UF:Class(b) or "?"
+          byClass[c] = byClass[c] or {}
+          table.insert(byClass[c], b)
+        end
+        for _, members in pairs(byClass) do
+          if #members >= GROUP_SIZE then
+            local low
+            for _, b in ipairs(members) do
+              local level = M.Plain(UnitLevel, b.unit)
+              if type(level) == "number" and level > 0 and (not low or level < low) then low = level end
+            end
+            for _, b in ipairs(members) do
+              if inRange(e.greater, b.unit) then
+                return { spell = M.Binds:BestRank(e.greater, low), unit = b.unit, b = b, count = counts[e.key], entry = e, class = true }
+              end
+            end
+          end
+        end
+      end
       if e.groupName then
         local bySub = {}
         for _, b in ipairs(list) do
@@ -470,7 +519,9 @@ function Buffs:Button(g)
     end
     GameTooltip:AddLine(n.spell, 1, 1, 1)
     local who = M.Plain(UnitName, n.unit) or n.unit
-    GameTooltip:AddLine(n.party and ("Click: on " .. who .. "'s party") or ("Click: on " .. who), M.ACCENT[1], M.ACCENT[2], M.ACCENT[3])
+    local on = n.party and ("Click: on " .. who .. "'s party") or n.class and ("Click: on every " .. (UnitClass and M.Plain(UnitClass, n.unit) or "one of their class"))
+      or ("Click: on " .. who)
+    GameTooltip:AddLine(on, M.ACCENT[1], M.ACCENT[2], M.ACCENT[3])
     for _, e in ipairs(Buffs:Active()) do
       local c = (Buffs.counts[g.key] or {})[e.key] or 0
       if c > 0 then GameTooltip:AddDoubleLine(e.name, c .. (c == 1 and " needs it" or " need it"), 0.9, 0.9, 0.9, 1, 0.82, 0) end

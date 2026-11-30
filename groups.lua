@@ -159,6 +159,25 @@ function Groups:BuildGroup(key)
   g.summary:SetPoint("BOTTOMRIGHT", g.panel, "BOTTOMRIGHT", -26, 6)
   g.summary:SetJustifyH("LEFT")
   if g.summary.SetWordWrap then g.summary:SetWordWrap(false) end
+  if key == "party" or key == "raid" then
+    -- paladins (and leaders, to hand blessings out): the Blessings window, from the strip
+    g.blessButton = CreateFrame("Button", nil, g.panel)
+    g.blessButton:SetSize(16, 16)
+    g.blessButton:SetPoint("BOTTOMRIGHT", g.panel, "BOTTOMRIGHT", -28, 5)
+    g.blessButton.icon = g.blessButton:CreateTexture(nil, "ARTWORK")
+    g.blessButton.icon:SetAllPoints()
+    g.blessButton.icon:SetTexture(135995)   -- Blessing of Kings
+    g.blessButton.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    g.blessButton:SetScript("OnClick", function() M.BlessWindow:Toggle() end)
+    g.blessButton:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_TOP")
+      GameTooltip:AddLine("Blessings", 1, 1, 1)
+      GameTooltip:AddLine("Which paladin blesses whom with what. /mercy bless", 0.66, 0.63, 0.54)
+      GameTooltip:Show()
+    end)
+    g.blessButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    g.blessButton:Hide()
+  end
   g.buttons = {}
   local units = def.units
   if def.slots then units = {} for i = 1, def.slots do units[i] = "raid" .. i end end
@@ -526,6 +545,11 @@ function Groups:UpdateSummaries()
         end
       end
       g.summary:SetText(table.concat(parts, "  "))
+      if g.blessButton then
+        local show = M.Bless and (M.Bless:IsPaladin() or (#M.Bless:Paladins() > 0 and M.Bless:IsLeader(UnitName and M.Plain(UnitName, "player"))))
+        g.blessButton:SetShown(show and true or false)
+        g.summary:SetPoint("BOTTOMRIGHT", g.panel, "BOTTOMRIGHT", show and -48 or -26, 6)
+      end
     end
   end
 end

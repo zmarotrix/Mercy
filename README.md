@@ -43,6 +43,20 @@ the reminders step aside (the game hides buff names then) and come back after. Y
 The Buffs tab sets who each buff is for (everyone, mana users, tanks, or off), adds any other buff by name or by dragging it from
 your spellbook, and can flip the icons to show what people have rather than what they're missing.
 
+### Blessings, for paladins
+The Blessings window (`/mercy bless`, or the Kings icon on the party and raid strip) shows the group's paladins down the side and
+the classes across the top. Each cell is the blessing that paladin gives that class: click or scroll to change it, or right-click
+to set it for one person. Two paladins giving one class the same blessing are marked in red. A row under the grid shows what each
+class ends up with. Each paladin's aura is in the same window.
+
+Rules for a role beat the class: "Tanks get Sanctuary from Aldwin", whatever their class. A choice for one person beats both.
+**Auto-assign** fills the grid from what each paladin knows, with Kings first. The leader and assists can assign anyone. Anyone
+else can assign themselves, and any paladin who ticked **Let anyone assign me**.
+
+It speaks PallyPower's messages, so Mercy and PallyPower paladins in one raid share one plan. Once you have a plan, your buff
+reminders follow it. Each person's icon asks for the blessing you were given for them. The rebuff button casts the Greater
+blessing when three or more of a class need it.
+
 ### Click-casting
 Every mouse button (left, right, middle, 4 and 5) with no modifier, Shift, Ctrl, Alt or any mix, separately for friendly and hostile
 frames. A bind can be a spell (`Renew`, or `Heal(Rank 2)`), `Item: name`, `Trinket 1`, `Trinket 2`, `Macro: name`, Target, Assist, Focus, Context (the menu),
@@ -81,6 +95,7 @@ work too: `/mercy import HM2|...`.
 | `/mercy unlock`, `/mercy lock` | move the groups by their labels |
 | `/mercy reset` | positions back to the defaults |
 | `/mercy import [string]` | from HealersMate |
+| `/mercy bless` | the Blessings window: which paladin blesses whom with what |
 | `/mercy status` | whether the dispel highlight and the game's aura drawing are working on this client |
 
 ## What it can't do on this client

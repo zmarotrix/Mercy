@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.0 (2026-11-30)
+
+- **Blessings**, for paladins (`/mercy bless`, or the Kings icon on the party and raid strip).
+  - Plan which paladin blesses which class with what, and each paladin's aura. Click or scroll a cell to change it.
+    Right-click to set it for one person.
+  - Rules for a role ("Tanks get Sanctuary from Aldwin") beat the class, and a choice for one person beats both.
+  - Clashes are marked, and a row shows what each class ends up with.
+  - **Auto-assign** fills the grid from what each paladin knows, with Kings first. **Let anyone assign me** works as in
+    PallyPower.
+  - It speaks PallyPower's messages, so Mercy and PallyPower paladins in one group share the plan.
+- With a plan, a paladin's buff reminders follow it.
+  - Each person's icon asks for the blessing you were given for them. Your other blessing on them doesn't count.
+  - The rebuff button casts the Greater blessing when three or more of one class need it.
+  - Without a plan, reminders work as before.
+
 ## 0.3.33 (2026-11-30)
 
 - Groups can be dragged anywhere on any screen. On some screens (wide ones most of all) the raid group stopped about
