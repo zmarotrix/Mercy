@@ -316,6 +316,9 @@ function Groups:LayoutGroup(g)
     rows = (key == "target" or key == "focus") and 1 or #g.buttons
   end
   g:SetSize(math.max(cols * (L.w + GAP) - GAP, 10), math.max(rows * (L.h + GAP) - GAP, 10))
+  -- kept on screen with its panel and name, not just its frames: the name is what you drag it by, and it sits above them
+  local strip = (key == "party" or key == "raid") and 20 or 0
+  g:SetClampRectInsets(-6, 6, 22, -(6 + strip))
   g.cell = L
   self:Arrange(g, L)
   self:FitPanel(g)
@@ -517,7 +520,10 @@ end
 
 function Groups:UpdateMovers()
   for _, g in pairs(self.frames) do
-    g.label:EnableMouse(Groups:CanDrag())   -- drag a group by its name, unless the frames are locked
+    local drag = Groups:CanDrag()
+    g.label:EnableMouse(drag)   -- drag a group by its name, unless the frames are locked
+    -- while you can drag, the name sits above other windows (a damage meter, say), so one can't cover the only handle
+    g.label:SetFrameStrata(drag and "HIGH" or g:GetFrameStrata())
     self:FitPanel(g)
   end
 end

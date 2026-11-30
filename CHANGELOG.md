@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.32 (2026-11-29)
+
+- A group stays on screen with its panel and name, not just its frames, so its name can't end up above the top of the
+  screen where you can't drag it.
+- While the frames are unlocked, group names sit above other windows, so a damage meter can't cover the handle you drag
+  a group by. `/mercy reset` still puts every group back where it started.
+
 ## 0.3.31 (2026-11-28)
 
 - **Enemies in Target and Focus** is its own setting (Frames tab), apart from "Only when needed". Turn it on and the Target
