@@ -61,7 +61,7 @@ blessing when three or more of a class need it.
 
 ### Click-casting
 Every mouse button (left, right, middle, 4 and 5) with no modifier, Shift, Ctrl, Alt or any mix, separately for friendly and hostile
-frames. A bind can be a spell (`Renew`, or `Heal(Rank 2)`), `Item: name`, `Trinket 1`, `Trinket 2`, `Macro: name`, Target, Assist, Focus, Context (the menu),
+frames. A bind can be a spell (`Renew`, or `Heal(Rank 2)`), `Item: name` (worn or in your bags), `Trinket 1`, `Trinket 2`, `Slot: Chest` (any equipment slot), `Macro: name`, Target, Assist, Focus, Context (the menu),
 Follow or Role. Drag spells from your spellbook. A spell click on a dead player casts your resurrection. Hovering a frame lists your binds
 and how many casts your mana allows. Clique can bind Mercy's frames too.
 
@@ -71,6 +71,7 @@ and how many casts your mana allows. Clique can bind Mercy's frames too.
 |---|---|
 | `Renew` | casts the spell on them, at its best rank |
 | `Heal(Rank 2)` | casts that rank |
+| `Slot: Chest` | uses what you wear in that slot (Head, Hands, Main Hand, Finger 1...), so a swap doesn't break it |
 | `Buff` | casts the buff they're missing from you (the Buffs tab sets which); nothing if they need none |
 | `Target` | makes them your target |
 | `Assist` | targets their target |

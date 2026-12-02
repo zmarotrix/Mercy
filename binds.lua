@@ -103,6 +103,17 @@ end
 
 local ROLE = { tank = "TANK", healer = "HEALER", damage = "DAMAGER", dps = "DAMAGER", none = "NONE" }
 
+-- the equipment slots, by the game's numbers: "Slot: Chest" uses whatever you wear there, so a swap doesn't break the bind
+Binds.SLOTS = { { 1, "Head" }, { 2, "Neck" }, { 3, "Shoulder" }, { 4, "Shirt" }, { 5, "Chest" }, { 6, "Waist" }, { 7, "Legs" },
+  { 8, "Feet" }, { 9, "Wrist" }, { 10, "Hands" }, { 11, "Finger 1" }, { 12, "Finger 2" }, { 13, "Trinket 1" }, { 14, "Trinket 2" },
+  { 15, "Back" }, { 16, "Main Hand" }, { 17, "Off Hand" }, { 18, "Ranged" }, { 19, "Tabard" } }
+local SLOT_LABEL, SLOT_BY_NAME = {}, { shoulders = 3, belt = 6, boots = 8, bracers = 9, wrists = 9, gloves = 10, ["ring 1"] = 11,
+  ["ring 2"] = 12, cloak = 15, weapon = 16, mainhand = 16, offhand = 17, shield = 17, wand = 18 }
+for _, s in ipairs(Binds.SLOTS) do
+  SLOT_LABEL[s[1]] = s[2]
+  SLOT_BY_NAME[string.lower(s[2])] = s[1]
+end
+
 ---A bind's text as an action: { type, spell | item | macro | macrotext } for secure actions, or { role = ... } for
 ---the role binds, which run as ordinary code after the click.
 function Binds.Parse(text)
@@ -122,6 +133,11 @@ function Binds.Parse(text)
   -- your trinkets by slot, so a swap doesn't break the bind
   local trinket = lower:match("^trinket%s*([12])$")
   if trinket then return { type = "item", item = tostring(12 + tonumber(trinket)), slot = 12 + tonumber(trinket), label = "Trinket " .. trinket } end
+  local slotText = lower:match("^slot:%s*(.-)%s*$")
+  if slotText then
+    local n = SLOT_BY_NAME[slotText] or tonumber(slotText)
+    if n and SLOT_LABEL[n] then return { type = "item", item = tostring(n), slot = n, label = "Slot: " .. SLOT_LABEL[n] } end
+  end
   local item = text:match("^[Ii][Tt][Ee][Mm]:%s*(.+)$")
   if item then return { type = "item", item = item, label = item } end
   local macro = text:match("^[Mm][Aa][Cc][Rr][Oo]:%s*(.+)$")

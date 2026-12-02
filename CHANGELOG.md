@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.3 (2026-12-01)
+
+- **Pick a bind:** each box on the Click-casting tab has an arrow at its right end. It lists every action (Buff, Target,
+  Menu, Role...), gear you wear that has a use, usable items in your bags, and your macros. Nothing to remember or type.
+- **Slot binds:** `Slot: Chest`, `Slot: Hands`, `Slot: Main Hand`... use whatever you wear there, as `Trinket 1` does,
+  so swapping gear doesn't break the bind. Picking worn gear from the arrow binds its slot.
+- The list of what a bind can be is now a visible "What can a bind be?" link instead of a small "?".
+
 ## 0.4.2 (2026-11-30)
 
 - The Blessings window is laid out again so it stays narrow in a 40-man raid, with no nested menus.

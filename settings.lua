@@ -108,9 +108,115 @@ Settings.BIND_HELP = {
   { "Role", "a menu to mark their role" },
   { "Role: Tank", "marks them Tank (also Healer, Damage, None)" },
   { "Trinket 1, Trinket 2", "uses the trinket in that slot on them" },
-  { "Item: name", "uses that item on them" },
+  { "Slot: Chest", "uses what you wear there (any slot: Head, Hands, Main Hand...)" },
+  { "Item: name", "uses that item on them, worn or in your bags" },
   { "Macro: name", "runs one of your macros" },
 }
+
+-------------------------------------------------------------------------------------------
+-- The bind picker (the arrow at a box's right end)
+-------------------------------------------------------------------------------------------
+
+local function itemSpell(id)
+  local f = M.Fn("C_Item", "GetItemSpell")
+  return f and id and M.Plain(f, id) or nil
+end
+
+local function itemName(id, link)
+  local name = M.Plain(M.Fn("C_Item", "GetItemNameByID"), id)
+  return name or (type(link) == "string" and link:match("%[(.-)%]")) or nil
+end
+
+local function iconTag(icon)
+  return icon and ("|T%s:16:16:0:0:64:64:5:59:5:59|t "):format(tostring(icon)) or ""
+end
+
+---Gear you wear that does something when used: { slot, label, name, icon }.
+function Settings.UsableGear()
+  local out = {}
+  local linkOf = M.Fn(nil, "GetInventoryItemLink")
+  for _, s in ipairs(M.Binds.SLOTS) do
+    local link = linkOf and M.Plain(linkOf, "player", s[1])
+    local id = type(link) == "string" and tonumber(link:match("item:(%d+)"))
+    if id and itemSpell(id) then
+      out[#out + 1] = { slot = s[1], label = s[2], name = itemName(id, link),
+        icon = M.Plain(M.Fn(nil, "GetInventoryItemTexture"), "player", s[1]) }
+    end
+  end
+  return out
+end
+
+---Items in your bags that do something when used, once each, by name: { name, icon }.
+function Settings.UsableBagItems()
+  local out, seen = {}, {}
+  local slots, info = M.Fn("C_Container", "GetContainerNumSlots"), M.Fn("C_Container", "GetContainerItemInfo")
+  if not (slots and info) then return out end
+  for bag = 0, 4 do
+    for slot = 1, M.Plain(slots, bag) or 0 do
+      local i = M.Plain(info, bag, slot)
+      local id = type(i) == "table" and i.itemID
+      if id and not seen[id] and itemSpell(id) then
+        seen[id] = true
+        local name = itemName(id, i.hyperlink)
+        if name then out[#out + 1] = { name = name, icon = i.iconFileID } end
+      end
+    end
+  end
+  table.sort(out, function(a, b) return a.name < b.name end)
+  return out
+end
+
+---Your macros, account-wide then this character's: { name, icon }.
+function Settings.Macros()
+  local out = {}
+  local count, info = M.Fn(nil, "GetNumMacros"), M.Fn(nil, "GetMacroInfo")
+  if not (count and info) then return out end
+  local global, char = M.Plain(count)
+  local first = rawget(_G, "MAX_ACCOUNT_MACROS") or 120
+  local function add(i)
+    local name, icon = M.Plain(info, i)
+    if name then out[#out + 1] = { name = name, icon = icon } end
+  end
+  for i = 1, global or 0 do add(i) end
+  for i = first + 1, first + (char or 0) do add(i) end
+  return out
+end
+
+---The picker: onPick(text) gets the bind's text.
+function Settings.PickBind(owner, onPick)
+  if not (MenuUtil and MenuUtil.CreateContextMenu) then return end
+  MenuUtil.CreateContextMenu(owner, function(_, root)
+    root:CreateTitle("Bind this button to")
+    local actions = root:CreateButton("An action")
+    for _, a in ipairs({ { "Buff", "the buff they're missing from you" }, { "Target" }, { "Assist" }, { "Focus" }, { "Menu", "their right-click menu" },
+      { "Follow" }, { "Role", "a menu to mark their role" }, { "Role: Tank" }, { "Role: Healer" }, { "Role: Damage" } }) do
+      local icon = M.Binds.Icon(a[1])
+      local b = actions:CreateButton(iconTag(icon) .. a[1], function() onPick(a[1]) end)
+      if a[2] and b.SetTooltip then b:SetTooltip(function(t) GameTooltip_SetTitle(t, a[1]) GameTooltip_AddNormalLine(t, a[2]) end) end
+    end
+    local gear = root:CreateButton("Gear you wear")
+    local worn = Settings.UsableGear()
+    for _, g in ipairs(worn) do
+      -- by slot, so the bind follows a swap; the item's name shows which it is now
+      local text = (g.slot == 13 or g.slot == 14) and g.label or ("Slot: " .. g.label)
+      gear:CreateButton(("%s%s  |cff8a8370%s|r"):format(iconTag(g.icon), g.label, g.name or ""), function() onPick(text) end)
+    end
+    if #worn == 0 then gear:CreateTitle("Nothing you wear has a use") end
+    local bags = root:CreateButton("Items in your bags")
+    local items = Settings.UsableBagItems()
+    for _, it in ipairs(items) do
+      bags:CreateButton(iconTag(it.icon) .. it.name, function() onPick("Item: " .. it.name) end)
+    end
+    if #items == 0 then bags:CreateTitle("No usable items in your bags") end
+    local macros = Settings.Macros()
+    if #macros > 0 then
+      local m = root:CreateButton("A macro")
+      for _, mac in ipairs(macros) do m:CreateButton(iconTag(mac.icon) .. mac.name, function() onPick("Macro: " .. mac.name) end) end
+    end
+    root:CreateDivider()
+    root:CreateButton("Nothing", function() onPick("") end)
+  end)
+end
 
 Settings.panes.binds = function(parent)
   local pane = { set = "friendly", mod = "none", rows = {} }
@@ -122,8 +228,8 @@ Settings.panes.binds = function(parent)
   lead:SetPoint("TOPLEFT", 0, 0)
   lead:SetPoint("TOPRIGHT", 0, 0)
   lead:SetWordWrap(true)
-  lead:SetText("Each mouse button casts on the frame you click. Type or drag a spell (pick its rank at the box's right end), Item: name, Macro: name, " ..
-    "Target, Buff, Menu and more (the ? lists them). Changes in combat apply when it ends.")
+  lead:SetText("Each mouse button casts on the frame you click. Type or drag a spell, or click the arrow at a box's end to pick an action, " ..
+    "gear you wear, an item from your bags or a macro. Changes in combat apply when it ends.")
   local sets = UI.Segmented(top, { { key = "friendly", label = "Friendly" }, { key = "hostile", label = "Hostile" } }, function(key)
     pane.set = key pane:Fill()
   end, 22)
@@ -135,14 +241,19 @@ Settings.panes.binds = function(parent)
   modDrop:SetWidth(170)
   modDrop:SetValue("none", true)
   -- what you can type in a box, beyond a spell's name
+  -- a link you can read, not a bare "?": players asked how to bind trinkets with this in front of them
   local help = CreateFrame("Button", nil, top)
-  help:SetSize(22, 22)
-  help:SetPoint("LEFT", modDrop, "RIGHT", 10, 0)
-  help.ring = UI.Icon(help, "circle", 22, C.lineStrong)
-  help.ring:SetAllPoints()
-  help.text = UI.Text(help, "title", 14, C.goldSoft)
-  help.text:SetPoint("CENTER", 0, 1)
-  help.text:SetText("?")
+  help:SetHeight(22)
+  help:SetPoint("LEFT", modDrop, "RIGHT", 12, 0)
+  help.ring = UI.Icon(help, "circle", 18, C.lineStrong)
+  help.ring:SetPoint("LEFT", 0, 0)
+  help.mark = UI.Text(help, "title", 12, C.goldSoft)
+  help.mark:SetPoint("CENTER", help.ring, "CENTER", 0, 1)
+  help.mark:SetText("?")
+  help.text = UI.Text(help, "body", 13, C.goldSoft)
+  help.text:SetPoint("LEFT", help.ring, "RIGHT", 6, 0)
+  help.text:SetText("What can a bind be?")
+  help:SetWidth(24 + math.max(help.text:GetStringWidth() or 0, 120))
   help:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:AddLine("What a bind can be", 1, 1, 1)
@@ -163,11 +274,28 @@ Settings.panes.binds = function(parent)
     local box = field.edit
     box:SetFontObject(UI.Font("body", 13))
     -- the spell's icon inside the box, as HealersMate shows it, and a soft red for a name that matches nothing you have
-    box:SetTextInsets(22, 4, 0, 0)
+    box:SetTextInsets(22, 26, 0, 0)
     -- a spell with ranks gets a rank picker at the box's right end: Best, or the one rank you want
     box.rank = CreateFrame("Button", nil, field)
     box.rank:SetSize(54, 18)
-    box.rank:SetPoint("RIGHT", field, "RIGHT", -3, 0)
+    -- the picker at the box's right end: every kind of bind, your on-use gear, usable bag items and macros
+    box.pick = CreateFrame("Button", nil, field)
+    box.pick:SetSize(20, 18)
+    box.pick:SetPoint("RIGHT", field, "RIGHT", -3, 0)
+    box.pick:SetFrameLevel(box:GetFrameLevel() + 2)
+    box.pick.hover = box.pick:CreateTexture(nil, "HIGHLIGHT")
+    box.pick.hover:SetAllPoints()
+    box.pick.hover:SetColorTexture(1, 1, 1, 0.08)
+    box.pick.icon = UI.Icon(box.pick, "chevron", 12, C.goldSoft)
+    box.pick.icon:SetPoint("CENTER")
+    box.pick:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:AddLine("Pick a bind", 1, 1, 1)
+      GameTooltip:AddLine("Target, Buff, Menu and the other actions; gear you wear with a use; usable items in your bags; your macros.", 0.9, 0.9, 0.9, true)
+      GameTooltip:Show()
+    end)
+    box.pick:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    box.rank:SetPoint("RIGHT", box.pick, "LEFT", -2, 0)
     box.rank:SetFrameLevel(box:GetFrameLevel() + 2)
     box.rank.bg = box.rank:CreateTexture(nil, "BACKGROUND")
     box.rank.bg:SetAllPoints()
@@ -234,10 +362,10 @@ Settings.panes.binds = function(parent)
       if #ranks >= 2 then
         self.rank.text:SetText(rank and ("Rank %d"):format(rank) or "Best")
         self.rank:Show()
-        self:SetTextInsets(22, 60, 0, 0)
+        self:SetTextInsets(22, 82, 0, 0)
       else
         self.rank:Hide()
-        self:SetTextInsets(22, 4, 0, 0)
+        self:SetTextInsets(22, 26, 0, 0)
       end
     end)
     local function save(self)
@@ -256,6 +384,13 @@ Settings.panes.binds = function(parent)
       if text then self:SetText(text) save(self) ClearCursor() end
     end)
     box:HookScript("OnMouseUp", function(self) if GetCursorInfo() then self:GetScript("OnReceiveDrag")(self) end end)
+    box.pick:SetScript("OnClick", function(self)
+      Settings.PickBind(self, function(text)
+        box:SetText(text)
+        save(box)
+        box:ClearFocus()
+      end)
+    end)
     pane.rows[i] = box
   end
   -- beside the boxes: your spells that aren't bound yet. Drag one onto a box, or click it to fill the first empty box.
