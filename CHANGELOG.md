@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.4 (2026-12-07)
+
+- **The raid comes all the way down:** a raid frame could only be dragged part way down the screen. Mercy kept room on
+  screen for all forty slots, empty ones too, so a small raid stopped well short of the bottom. Now only the rows you
+  can see have to fit.
+- **Raid order by group:** empty slots no longer pile into a group people are in. Before, someone in group 8 of a
+  ten-person raid made that column ten rows tall.
+
 ## 0.4.3 (2026-12-01)
 
 - **Pick a bind:** each box on the Click-casting tab has an arrow at its right end. It lists every action (Buff, Target,

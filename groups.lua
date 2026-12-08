@@ -310,6 +310,8 @@ function Groups:KeepOnScreen(g, save)
   local left, top, w, h = g:GetLeft(), g:GetTop(), g:GetWidth(), g:GetHeight()
   local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
   if not (left and top and w and h and sw and sh) then return end
+  -- the rows showing, not every slot: a raid of ten kept room for forty and couldn't come down the screen
+  h = math.min(h, g.shownH or h)
   local strip = (g.key == "party" or g.key == "raid") and 20 or 0
   local LEFT, RIGHT, TOP, BOTTOM = 6, 6, 22, 6 + strip
   -- too big for the screen: the left edge and the name win, they're what you need to reach
@@ -332,19 +334,28 @@ function Groups:LayoutGroup(g)
   local L = M.UF.LAYOUTS[layoutKey] or M.UF.LAYOUTS.standard
   local cols, rows = 1, #g.buttons
   if key == "raid" then
-    local columns, counts = {}, {}
+    local columns, counts, spare = {}, {}, {}
     local byGroup = M.db.raidBy == "group"
-    for i, b in ipairs(g.buttons) do
-      local sub = 1
-      if b.fake then sub = b.fake.subgroup or math.ceil(i / 5)
-      elseif byGroup then
-        local _, _, s = M.Plain(GetRaidRosterInfo, i)
-        sub = s or math.ceil(i / 5)
-      else
-        sub = math.ceil(i / 5)
-      end
+    local function put(b, sub)
       counts[sub] = (counts[sub] or 0) + 1
       columns[b] = { sub - 1, counts[sub] - 1 }
+    end
+    for i, b in ipairs(g.buttons) do
+      if b.fake then put(b, b.fake.subgroup or math.ceil(i / 5))
+      elseif byGroup then
+        local _, _, s = M.Plain(GetRaidRosterInfo, i)
+        if s then put(b, s) else spare[#spare + 1] = i end
+      else
+        put(b, math.ceil(i / 5))
+      end
+    end
+    -- by group, the empty slots after the people: each in a group with room, so no column runs past five
+    for _, i in ipairs(spare) do
+      local sub = math.ceil(i / 5)
+      if (counts[sub] or 0) >= 5 then
+        for s = 1, 8 do if (counts[s] or 0) < 5 then sub = s break end end
+      end
+      put(g.buttons[i], sub)
     end
     cols, rows = 1, 1
     for _, pos in pairs(columns) do
@@ -507,6 +518,8 @@ function Groups:FitPanel(g)
   end
   local empty = rows == 0
   cols, rows = math.max(cols, 1), math.max(rows, 1)
+  -- how tall the frames you can see stand: the group itself keeps room for every slot, empty ones too
+  g.shownH = rows * (L.h + GAP) - GAP
   local strip = (g.key == "party" or g.key == "raid") and 20 or 0   -- the bottom strip: dispels, buffs, the rebuff button
   g.panel:SetSize(cols * (L.w + GAP) - GAP + 12, rows * (L.h + GAP) - GAP + 28 + strip)
   -- the panel and its name: only when someone's in it (unless you're moving the frames), at this group's opacity
