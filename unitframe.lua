@@ -307,6 +307,16 @@ function UF:Create(parent, unit, name)
   b.raidIcon:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
   b.raidIcon:SetSize(12, 12)
   b.raidIcon:SetPoint("TOPLEFT", b.clip, "TOPLEFT", 16, -3)
+  -- a ready check's answer, in the middle of the bar where the game's raid frames show it (UpdateReady)
+  b.readyIcon = text:CreateTexture(nil, "OVERLAY", nil, 2)
+  b.readyIcon:SetSize(20, 20)
+  b.readyIcon:SetPoint("CENTER", b.clip, "CENTER", 0, 0)
+  b.readyIcon:Hide()
+  -- a resurrection on its way, or landed and waiting to be accepted: just left of the status line
+  b.rezIcon = text:CreateTexture(nil, "OVERLAY")
+  b.rezIcon:SetSize(14, 14)
+  b.rezIcon:SetPoint("RIGHT", b.status, "LEFT", -2, 0)
+  b.rezIcon:Hide()
   -- the buff this person needs from you (buffs.lua), out of combat
   b.buffMarks = {}
   for i = 1, 3 do
@@ -425,6 +435,9 @@ function UF:ApplyLayout(b, key)
     b.status:SetPoint("RIGHT", b.clip, "RIGHT", -3, 0)
   end
   b.value:SetShown(twoLines)
+  local mark = math.min(L.h - 12, 22)
+  b.readyIcon:SetSize(mark, mark)
+  b.rezIcon:SetSize(L.font + 1, L.font + 1)
   -- debuffs bottom left, your buffs bottom right: where Blizzard's container puts them too (BuffsRightDebuffsLeft)
   for i, icon in ipairs(b.debuffs) do
     icon:SetSize(L.icon, L.icon)
@@ -617,10 +630,58 @@ function UF:UpdatePower(b)
   b.power:SetStatusBarColor(c[1], c[2], c[3])
 end
 
+-------------------------------------------------------------------------------------------
+-- Resurrections: on the way, and landed but not yet accepted
+-------------------------------------------------------------------------------------------
+
+-- The game says only that a resurrection is being cast on someone (UnitHasIncomingResurrection), not that one landed and
+-- waits for them to accept it. It's read from what happens when the cast ends: the "on the way" flag drops just as someone
+-- in the group finishes a cast, and the person is still dead. An interrupted cast ends without a finished cast, so it
+-- doesn't count. Other people's spell ids are secret here, so the timing is all there is to go on.
+UF.REZ_WAIT = 60     -- seconds an offer stays open
+UF.rez = { casting = {}, waiting = {}, lastCast = -100 }
+
+local function rezKey(unit)
+  return M.Plain(UnitGUID, unit) or unit
+end
+
+---"incoming" (being cast), "waiting" (landed, not accepted yet) or nil.
+function UF:RezState(b)
+  if b.fake then return b.fake.dead and b.fake.rez or nil end
+  if not b.dead or b.offline then return nil end
+  if M.Plain(UnitHasIncomingResurrection, b.unit) then return "incoming" end
+  local t = self.rez.waiting[rezKey(b.unit)]
+  if t and GetTime() < t then return "waiting" end
+  return nil
+end
+
+function UF:RezChanged(unit)
+  local r, key = self.rez, rezKey(unit)
+  if M.Plain(UnitHasIncomingResurrection, unit) then r.casting[key] = true return end
+  if not r.casting[key] then return end
+  r.casting[key] = nil
+  local dropped = GetTime()
+  -- which comes first, the flag or the finished cast, isn't promised: look a moment later, at both sides of the drop
+  C_Timer.After(0.3, function()
+    if r.lastCast >= dropped - 0.5 and M.Plain(UnitIsDeadOrGhost, unit) == true then
+      r.waiting[key] = GetTime() + self.REZ_WAIT
+      C_Timer.After(self.REZ_WAIT + 0.1, function() self:UpdateUnitAll(unit) end)
+    end
+    self:UpdateUnitAll(unit)
+  end)
+end
+
+---Someone in the group finished a cast (any spell: the id is secret for others).
+function UF:CastFinished(unit)
+  if type(unit) ~= "string" or M.IsSecret(unit) then return end
+  if unit == "player" or unit:find("^party%d") or unit:find("^raid%d") then self.rez.lastCast = GetTime() end
+end
+
 function UF:UpdateStatus(b)
-  local text
+  local text, rez
   if b.fake then
     b.dead, b.offline = b.fake.dead, false
+    rez = self:RezState(b)
     text = b.fake.dead and "Dead" or nil
   else
     local unit = b.unit
@@ -628,11 +689,64 @@ function UF:UpdateStatus(b)
     b.dead = M.Plain(UnitIsDeadOrGhost, unit) == true and M.Plain(UnitIsFeignDeath, unit) ~= true
     if b.offline then text = "Offline"
     elseif b.dead then
-      text = M.Plain(UnitHasIncomingResurrection, unit) and "Resurrecting" or (M.Plain(UnitIsGhost, unit) and "Ghost" or "Dead")
+      rez = self:RezState(b)
+      text = M.Plain(UnitIsGhost, unit) and "Ghost" or "Dead"
+    else
+      self.rez.waiting[rezKey(unit)] = nil   -- back on their feet: the offer is spent
     end
   end
+  if rez == "incoming" then text = "Resurrecting" elseif rez == "waiting" then text = "Resurrected" end
   b.status:SetText(text or "")
+  -- landed and waiting is the one to notice (don't rez them again): green, the icon solid; on the way, faded
+  if rez == "waiting" then b.status:SetTextColor(0.55, 0.92, 0.55) else b.status:SetTextColor(0.72, 0.72, 0.74) end
+  if rez and b.rezIcon:SetAtlas("RaidFrame-Icon-Rez") ~= false then
+    b.rezIcon:SetAlpha(rez == "waiting" and 1 or 0.55)
+    b.rezIcon:Show()
+  else
+    b.rezIcon:Hide()
+  end
   b.health:SetAlpha(b.offline and 0.4 or 1)
+end
+
+-------------------------------------------------------------------------------------------
+-- Ready checks
+-------------------------------------------------------------------------------------------
+
+local READY_ATLAS = { ready = "UI-LFG-ReadyMark-Raid", notready = "UI-LFG-DeclineMark-Raid", waiting = "UI-LFG-PendingMark-Raid" }
+UF.READY_HOLD = 11   -- seconds the answers stay up after the check ends, as on the game's raid frames
+UF.ready = { active = false, holdUntil = nil }
+
+function UF:UpdateReady(b)
+  local r, status = self.ready, nil
+  if b.fake then status = b.fake.ready
+  elseif r.active then status = M.Plain(GetReadyCheckStatus, b.unit)
+  elseif r.holdUntil and GetTime() < r.holdUntil then status = b.readyStatus
+  end
+  b.readyStatus = status
+  local atlas = status and READY_ATLAS[status]
+  if atlas and b.readyIcon:SetAtlas(atlas) ~= false then b.readyIcon:Show() else b.readyIcon:Hide() end
+end
+
+function UF:UpdateReadyAll()
+  for _, b in ipairs(self.all) do if b:IsShown() or b.fake then self:UpdateReady(b) end end
+end
+
+function UF:ReadyCheckStarted()
+  self.ready.active, self.ready.holdUntil = true, nil
+  self:UpdateReadyAll()
+end
+
+---The check is over: no answer counts as not ready, and the answers stay up a few seconds, then go.
+function UF:ReadyCheckFinished()
+  local r = self.ready
+  r.active, r.holdUntil = false, GetTime() + self.READY_HOLD
+  for _, b in ipairs(self.all) do
+    if b.readyStatus == "waiting" then b.readyStatus = "notready" end
+  end
+  self:UpdateReadyAll()
+  C_Timer.After(self.READY_HOLD + 0.05, function()
+    if not r.active and r.holdUntil and GetTime() >= r.holdUntil then r.holdUntil = nil self:UpdateReadyAll() end
+  end)
 end
 
 function UF:UpdateRole(b)
@@ -716,6 +830,7 @@ function UF:Update(b)
   self:UpdatePower(b)
   self:UpdateRole(b)
   self:UpdateRaidIcon(b)
+  self:UpdateReady(b)
   self:UpdateTarget(b)
   self:UpdateAggro(b)
   self:UpdateRange(b)
@@ -754,8 +869,17 @@ local UNIT_EVENTS = {
 
 function UF:RegisterEvents()
   for event, fn in pairs(UNIT_EVENTS) do
-    Core:On(event, UF, function(_, unit) if unit then each(unit, fn) end end)
+    Core:On(event, UF, function(_, unit)
+      if not unit then return end
+      if event == "INCOMING_RESURRECT_CHANGED" then UF:RezChanged(unit) end
+      each(unit, fn)
+    end)
   end
+  Core:On("UNIT_SPELLCAST_SUCCEEDED", UF, function(_, unit) UF:CastFinished(unit) end)
+  Core:On("READY_CHECK", UF, function() UF:ReadyCheckStarted() end)
+  -- the answering unit can be a raid token while your frame for them is "player": cheap enough to look at every frame
+  Core:On("READY_CHECK_CONFIRM", UF, function() UF:UpdateReadyAll() end)
+  Core:On("READY_CHECK_FINISHED", UF, function() UF:ReadyCheckFinished() end)
   -- your own death and return: dying, releasing, being resurrected, reaching your body as a ghost
   for _, event in ipairs({ "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST" }) do
     Core:On(event, UF, function() UF:UpdateUnitAll("player") end)

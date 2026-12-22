@@ -22,7 +22,8 @@ the hidden values straight to the bars and text that can show them, and asks the
 ### Frames
 Party (with you), Raid (by group or one block), Tanks, Pets, Target and Focus, each on or off and placed where you like. Five layouts:
 Standard, Compact, Wide, Tiny and Classic. Health in class colour, green, or green to red; missing health or percent; incoming heals
-(yours brighter) and absorbs past the bar's end; mana for healers. Dead, ghost, offline, role, raid mark and aggro show on the frame.
+(yours brighter) and absorbs past the bar's end; mana for healers. Dead, ghost, offline, role, raid mark and aggro show on the frame, and so do ready check answers and resurrections: one on
+its way, and one that landed but hasn't been accepted yet ("Resurrected"), so nobody casts a second.
 Out of range fades.
 
 ### Debuffs you can remove
@@ -95,6 +96,7 @@ work too: `/mercy import HM2|...`.
 |---|---|
 | `/mercy` | settings |
 | `/mercy test 5`, `/mercy test 25` | invented players, to place and style the frames; again to stop |
+| `/mercy test ready` | a pretend ready check on the invented players |
 | `/mercy unlock`, `/mercy lock` | move the groups by their labels |
 | `/mercy reset` | positions back to the defaults |
 | `/mercy import [string]` | from HealersMate |

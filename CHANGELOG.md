@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.5 (2026-12-21)
+
+- **Ready checks:** each frame shows the answer in the middle of the bar: a tick when ready, a cross when not, and a
+  question mark while they haven't answered. When the check ends, no answer counts as not ready. The marks stay up a
+  few seconds, then go. `/mercy test ready` shows a pretend one on the test frames.
+- **Resurrections:** a dead player being resurrected shows the rez icon, faded, with "Resurrecting". Once it lands, the
+  icon turns solid and the line says "Resurrected" in green until they accept, so nobody casts a second one. It clears
+  when they're back up or after a minute.
+  - The game only says a resurrection is on its way, so "Resurrected" is worked out from the cast ending as someone in
+    your group finishes a cast. A resurrection from someone outside your group shows only while it's being cast.
+
 ## 0.4.4 (2026-12-07)
 
 - **The raid comes all the way down:** a raid frame could only be dragged part way down the screen. Mercy kept room on

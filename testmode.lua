@@ -29,6 +29,7 @@ local function fake(i)
   f.absorb = i == 1 and 15 or 0
   f.far = i % 7 == 0
   f.dead = i % 11 == 0
+  f.rez = (i == 22 and "waiting") or (i == 33 and "incoming") or nil   -- a resurrection landed, and one on its way
   f.aggro = i == 1
   f.needBuff = i % 3 == 0
   -- your HoTs on a few of them
@@ -100,3 +101,30 @@ Core:On("PLAYER_REGEN_DISABLED", Test, function()
     end, "mercy-test-stop")
   end
 end)
+
+---/mercy test ready: a pretend ready check on the invented players, to see the marks. They answer over a few seconds,
+---anyone left is marked not ready when it ends, and the marks clear as after a real check.
+function Test:ReadyCheck()
+  if not self.active then M:Print("Start test mode first: /mercy test 5 | 10 | 20 | 40.") return end
+  local g = M.Groups.frames[self.key]
+  local fakes = {}
+  for _, b in ipairs(g.buttons) do
+    if b.fake then b.fake.ready = "waiting" fakes[#fakes + 1] = b end
+  end
+  M.UF:UpdateReadyAll()
+  for i, b in ipairs(fakes) do
+    if i % 5 ~= 0 then
+      C_Timer.After(0.4 + (i % 7) * 0.5, function()
+        if b.fake then b.fake.ready = (i % 6 == 3) and "notready" or "ready" M.UF:UpdateReady(b) end
+      end)
+    end
+  end
+  C_Timer.After(5, function()
+    for _, b in ipairs(fakes) do if b.fake and b.fake.ready == "waiting" then b.fake.ready = "notready" end end
+    M.UF:UpdateReadyAll()
+    C_Timer.After(M.UF.READY_HOLD, function()
+      for _, b in ipairs(fakes) do if b.fake then b.fake.ready = nil end end
+      M.UF:UpdateReadyAll()
+    end)
+  end)
+end

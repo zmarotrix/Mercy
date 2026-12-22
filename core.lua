@@ -36,7 +36,10 @@ Core:NewAddon("mercy", {
       M:Print("Every group's name is showing, empty ones too: drag one to move it. /mercy lock when you're done.")
     end, "drag groups by their names" },
     reset = { function() M.Groups:ResetPositions() end, "put the groups back" },
-    test = { function(rest) M.Test:Toggle(tonumber(rest)) end, "[5|10|20|40]: invented players, to place the frames" },
+    test = { function(rest)
+      if rest and rest:lower():match("^%s*ready") then M.Test:ReadyCheck() return end
+      M.Test:Toggle(tonumber(rest))
+    end, "[5|10|20|40|ready]: invented players, to place the frames; ready: a pretend ready check on them" },
     import = { function(rest)
       if rest == "" then M.Import:FromHealersMate(true) else M.Import:FromString(rest) end
     end, "[string]: binds from HealersMate, or from a string" },
