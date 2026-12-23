@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.6 (2026-12-22)
+
+- Ready check marks sit on top of everything else on a frame. Debuff icons and highlights could cover them.
+- Group names (Party, Raid...) no longer show over open windows. If another window covers a name you want to drag, move
+  that window, or use `/mercy reset` to put the groups back where they started.
+
 ## 0.4.5 (2026-12-21)
 
 - **Ready checks:** each frame shows the answer in the middle of the bar: a tick when ready, a cross when not, and a

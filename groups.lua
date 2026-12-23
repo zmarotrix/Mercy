@@ -580,8 +580,7 @@ function Groups:UpdateMovers()
   for _, g in pairs(self.frames) do
     local drag = Groups:CanDrag()
     g.label:EnableMouse(drag)   -- drag a group by its name, unless the frames are locked
-    -- while you can drag, the name sits above other windows (a damage meter, say), so one can't cover the only handle
-    g.label:SetFrameStrata(drag and "HIGH" or g:GetFrameStrata())
+    -- the name stays in its group's own layer, dragging or not: lifted higher, it showed through every open window
     self:FitPanel(g)
   end
 end
